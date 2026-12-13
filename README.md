@@ -43,6 +43,7 @@ npx scriptpal
 - `--clipboard`, `-c` Copy command to clipboard
 - `--help` Help me 🙏
 - `list`, `ls` List local npm scripts from `package.json`
+- `workspace [package]`, `ws [package]` Pick a workspace package and run a script
 - `bookmark add --exec <name> -- <executable> [args...]` Add a bookmark with literal arguments
 - `bookmark add --shell <name> '<command>'` Add a shell command (also the legacy default without either flag)
 - `bookmark edit [--exec | --shell] <name> -- <command...>` Replace a bookmark and choose its execution mode
@@ -63,6 +64,24 @@ For example: `scriptpal test` will run `npm run test`.
 ## `list` / `ls`
 
 `list` List all scripts found in local `package.json`.
+
+## `workspace` / `ws`
+
+Run `scriptpal ws` from the workspace root or a subdirectory. Type part of a
+package name (for example, `btn` matches `@demo/button`), select the package,
+then choose a script and optionally enter parameters.
+
+Pass the exact name from the package's `package.json` to skip the package picker.
+
+```sh
+scriptpal ws @demo/button
+scriptpal workspace frontend
+```
+
+ScriptPal finds named packages using `workspaces` in `package.json` or
+`packages` in `pnpm-workspace.yaml`. It runs the script in the selected
+package's directory using the root's `packageManager` field, pnpm workspace
+file, or lockfile. It supports npm, Yarn, pnpm, and Bun and defaults to npm.
 
 ## `bookmark`
 

@@ -21,6 +21,7 @@ async function run(args = [], options = {}) {
     promptShouldRerunPreviousBookmark: vi.fn(async () => options.rerun ?? false),
     promptGetCommand: vi.fn(async () => options.selection ?? { script: "test", parameters: "" }),
     promptGetWildcardValue: vi.fn(async () => "button"),
+    promptSelectWorkspace: vi.fn(async () => "@demo/ui"),
     promptSelectBookmark: vi.fn(async () => options.bookmark ?? "build"),
   };
   const { completion } = loadCommonJs("index.js", {
@@ -28,6 +29,15 @@ async function run(args = [], options = {}) {
     child_process: { spawnSync },
     clipboardy: { write },
     "./welcome": welcome,
+    "./workspaces": {
+      getWorkspaces: () => ({
+        manager: options.manager ?? "npm",
+        packages: new Map([
+          ["web", { directory: "/project/web", scripts: {} }],
+          ["@demo/ui", { directory: "/project/ui", scripts: { build: "tsc" } }],
+        ]),
+      }),
+    },
     "./file-manager": { getPackageJson: () => options.packageJson ?? { scripts: { test: "vitest", build: "build" } } },
     "./detect-pkg-manager": { getPackageManager: () => options.manager ?? "npm" },
     "./prompts": prompts,
@@ -95,6 +105,33 @@ describe("local scripts", () => {
     expect(result.write).toHaveBeenCalledWith("yarn build");
     expect(result.welcome).not.toHaveBeenCalled();
     expect(result.spawnSync).not.toHaveBeenCalled();
+  });
+});
+
+describe("workspace scripts", () => {
+  it("picks a package before showing only its scripts", async () => {
+    const result = await run(["ws"], { selection: { script: "build", parameters: "--watch" } });
+    expect(result.prompts.promptSelectWorkspace).toHaveBeenCalledWith(["@demo/ui", "web"]);
+    expect(result.prompts.promptGetCommand).toHaveBeenCalledWith(["build"]);
+    expect(result.spawnSync).toHaveBeenCalledWith("npm", ["run", "build", "--", "--watch"], {
+      cwd: "/project/ui", stdio: "inherit",
+    });
+  });
+
+  it.each(["yarn", "pnpm", "bun"])("skips the package picker and runs with %s", async (manager) => {
+    const result = await run(["workspace", "@demo/ui"], { manager, selection: { script: "build" } });
+    expect(result.prompts.promptSelectWorkspace).not.toHaveBeenCalled();
+    expect(result.prompts.promptGetCommand).toHaveBeenCalledWith(["build"]);
+    expect(result.spawnSync).toHaveBeenCalledWith(manager, ["run", "build"], {
+      cwd: "/project/ui", stdio: "inherit",
+    });
+  });
+
+  it.each([["ui", "not found"], ["web", "No scripts found"]])("rejects %s before prompting", async (name, message) => {
+    const result = await run(["ws", name]);
+    expectFailure(result, message);
+    expect(result.prompts.promptGetCommand).not.toHaveBeenCalled();
+    expect(result.prompts.promptSelectWorkspace).not.toHaveBeenCalled();
   });
 });
 

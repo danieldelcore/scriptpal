@@ -17,6 +17,7 @@ const {
   promptGetCommand,
   promptGetWildcardValue,
   promptSelectBookmark,
+  promptSelectWorkspace,
 } = require("./prompts");
 const { getPackageManager } = require("./detect-pkg-manager");
 const {
@@ -45,8 +46,8 @@ function getPackageScripts() {
   return packageJson.scripts;
 }
 
-function spawnScript(pkgManager, args) {
-  const result = spawnSync(pkgManager, args, { stdio: "inherit" });
+function spawnScript(pkgManager, args, cwd) {
+  const result = spawnSync(pkgManager, args, { stdio: "inherit", cwd });
 
   if (result.error) {
     throw result.error;
@@ -187,6 +188,25 @@ async function runLocalScript(script) {
   const args = pkgManager === "npm" ? ["run", script] : [script];
 
   spawnScript(pkgManager, args);
+}
+
+async function runWorkspace(packageName) {
+  const { getWorkspaces } = require("./workspaces");
+  const { manager, packages } = getWorkspaces();
+  const name = packageName ?? await promptSelectWorkspace([...packages.keys()].sort());
+  const pkg = packages.get(name);
+  if (!pkg) throw new Error(`Workspace package "${name}" not found.`);
+
+  const choices = Object.keys(pkg.scripts ?? {});
+  if (!choices.length) throw new Error(`No scripts found in workspace package "${name}".`);
+
+  const { script, parameters } = await promptGetCommand(choices);
+  const args = ["run", script];
+  if (parameters) {
+    if (manager === "npm") args.push("--");
+    args.push(parameters);
+  }
+  spawnScript(manager, args, pkg.directory);
 }
 
 async function list() {
@@ -338,6 +358,8 @@ Examples
   $ scriptpal --nowelcome
   $ npx scriptpal
   $ scriptpal start
+  $ scriptpal ws
+  $ scriptpal workspace @example/ui
   $ scriptpal bookmark --last
   $ scriptpal bookmark testpkg package=ui-button
   $ scriptpal bookmark testpkg --preview package=ui-button
@@ -357,6 +379,13 @@ program
   .alias("ls")
   .description("List available scripts from package.json")
   .action(() => list());
+
+program
+  .command("workspace")
+  .alias("ws")
+  .description("Pick a workspace package and run one of its scripts")
+  .argument("[package]", "Exact package name (omit to search)")
+  .action((name) => runWorkspace(name));
 
 const bookmarkCommand = program
   .command("bookmark")

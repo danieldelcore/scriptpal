@@ -95,7 +95,26 @@ const promptSelectBookmark = async (bookmarks) => {
   });
 };
 
+const promptSelectWorkspace = (choices) =>
+  runPrompt(AutoComplete, {
+    message: "Which workspace package would you like to use?",
+    limit: 18,
+    choices,
+    suggest(input, packages) {
+      const query = [...input.toLowerCase()];
+      return packages.filter(({ message }) => {
+        const name = message.toLowerCase();
+        let offset = 0;
+        return query.every((character) => {
+          offset = name.indexOf(character, offset) + 1;
+          return offset > 0;
+        });
+      });
+    },
+  });
+
 module.exports = {
+  promptSelectWorkspace,
   PromptInterrupted,
   promptShouldRerunPrevious,
   promptShouldRerunPreviousBookmark,
