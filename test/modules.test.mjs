@@ -84,6 +84,14 @@ describe("prompts", () => {
     expect(await prompts.promptGetWildcardValue("package")).toBe("button");
     expect(calls[0].message).toContain("package");
   });
+  it("matches workspace names case-insensitively with gaps", async () => {
+    const { prompts, calls } = setup("@demo/button");
+    const names = ["@demo/button", "banner"];
+    expect(await prompts.promptSelectWorkspace(names)).toBe("@demo/button");
+    const choices = names.map(message => ({ message }));
+    expect(calls[0].suggest("BtN", choices)).toEqual([choices[0]]);
+    expect(calls[0].suggest("ntb", choices)).toEqual([]);
+  });
   it("offers supplied bookmarks and returns the selection", async () => {
     const { prompts, calls } = setup("build");
     expect(await prompts.promptSelectBookmark(["build", "test"])).toBe("build");
