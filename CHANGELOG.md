@@ -1,5 +1,11 @@
 # scriptpal
 
+## 1.9.0
+
+### Minor Changes
+
+- 2f0cd97: Run scripts in workspace packages with `scriptpal ws` or `scriptpal workspace`. Fuzzy search for a package or pass its exact name to jump straight to its scripts.
+
 ## 1.8.1
 
 ### Patch Changes
